@@ -20,6 +20,11 @@ using SigAguia.Application.Membros.AtualizarMembro;
 using SigAguia.Application.Membros.CriarVinculoMembroUnidade;
 using SigAguia.Application.Membros.ListarVinculosMembro;
 using SigAguia.Application.Membros.EncerrarVinculoMembroUnidade;
+using SigAguia.Application.Cargos.Repositories;
+using SigAguia.Application.Cargos.CriarCargo;
+using SigAguia.Application.Cargos.ListarCargos;
+using SigAguia.Application.Cargos.AtualizarCargo;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -59,6 +64,12 @@ builder.Services.AddScoped<IMembroUnidadeRepository, MembroUnidadeRepository>();
 builder.Services.AddScoped<CriarVinculoMembroUnidadeHandler>();
 builder.Services.AddScoped<ListarVinculosMembroHandler>();
 builder.Services.AddScoped<EncerrarVinculoMembroUnidadeHandler>();
+
+builder.Services.AddScoped<ICargoRepository, CargoRepository>();
+builder.Services.AddScoped<CriarCargoHandler>();
+builder.Services.AddScoped<ListarCargosHandler>();
+builder.Services.AddScoped<AtualizarCargoHandler>();
+
 
 
 var app = builder.Build();
@@ -458,6 +469,89 @@ app.MapPatch("/membros/unidades/{vinculoId:guid}/encerrar", async (
         return Results.Conflict(new { mensagem = exception.Message });
     }
 });
+
+app.MapPost("/cargos", async (
+    CriarCargoCommand command,
+    CriarCargoHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var id = await handler.ExecutarAsync(
+            command,
+            cancellationToken);
+
+        return Results.Created($"/cargos/{id}", new { id });
+    }
+
+    catch (InvalidOperationException exception)
+    {
+        return Results.Conflict(new
+        {
+            mensagem = exception.Message
+        });
+    }
+
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new
+        {
+            mensagem = exception.Message
+        });
+    }
+});
+
+app.MapGet("/cargos", async (
+    ListarCargosHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    var cargos = await handler.HandleAsync(cancellationToken);
+
+    return Results.Ok(cargos);
+});
+
+app.MapPut("/cargos/{id:guid}", async (
+    Guid id,
+    AtualizarCargoCommand command,
+    AtualizarCargoHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var atualizado = await handler.ExecutarAsync(
+            id,
+            command,
+            cancellationToken);
+
+        if (!atualizado)
+        {
+            return Results.NotFound(new
+            {
+                mensagem = "Cargo não encontrado."
+            });
+        }
+
+        return Results.Ok(new
+        {
+            mensagem = "Cargo atualizado com sucesso."
+        });
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new
+        {
+            mensagem = exception.Message
+        });
+    }
+    catch (InvalidOperationException exception)
+    {
+        return Results.Conflict(new
+        {
+            mensagem = exception.Message
+        });
+    }
+});
+
 
 app.Run();
 
