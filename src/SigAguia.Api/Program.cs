@@ -19,6 +19,7 @@ using SigAguia.Application.Membros.ListarMembros;
 using SigAguia.Application.Membros.AtualizarMembro;
 using SigAguia.Application.Membros.CriarVinculoMembroUnidade;
 using SigAguia.Application.Membros.ListarVinculosMembro;
+using SigAguia.Application.Membros.EncerrarVinculoMembroUnidade;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +58,7 @@ builder.Services.AddScoped<AtualizarMembroHandler>();
 builder.Services.AddScoped<IMembroUnidadeRepository, MembroUnidadeRepository>();
 builder.Services.AddScoped<CriarVinculoMembroUnidadeHandler>();
 builder.Services.AddScoped<ListarVinculosMembroHandler>();
+builder.Services.AddScoped<EncerrarVinculoMembroUnidadeHandler>();
 
 
 var app = builder.Build();
@@ -425,9 +427,42 @@ app.MapGet("/membros/{id:guid}/unidades", async (
     return Results.Ok(vinculos);
 });
 
+app.MapPatch("/membros/unidades/{vinculoId:guid}/encerrar", async (
+    Guid vinculoId,
+    EncerrarVinculoRequest request,
+    EncerrarVinculoMembroUnidadeHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        await handler.ExecutarAsync(
+            vinculoId,
+            request.DataFim,
+            cancellationToken);
+
+        return Results.Ok(new
+        {
+            mensagem = "Vínculo encerrado com sucesso."
+        });
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { mensagem = exception.Message });
+    }
+    catch (KeyNotFoundException exception)
+    {
+        return Results.NotFound(new { mensagem = exception.Message });
+    }
+    catch (InvalidOperationException exception)
+    {
+        return Results.Conflict(new { mensagem = exception.Message });
+    }
+});
+
 app.Run();
 
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 {
     public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-} 
+}
+public record EncerrarVinculoRequest(DateOnly DataFim);
